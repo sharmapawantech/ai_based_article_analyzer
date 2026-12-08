@@ -1,0 +1,33 @@
+# Virtual Environment
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Hugging Face Models (LARGE - don't commit!)
+.cache/
+huggingface_cache/
+D:\huggingface_cache\
+
+# Environment Variables
+.env
+.env.local
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp

@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Article Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #fafafa;
+    --bg-elevated: #ffffff;
+    --fg: #1a1a2e;
+    --fg-muted: #6b6b7b;
+    --fg-subtle: #9a9aa5;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-light: #dbeafe;
+    --success: #059669;
+    --success-light: #d1fae5;
+    --warning: #d97706;
+    --warning-light: #fef3c7;
+    --danger: #dc2626;
+    --danger-light: #fee2e2;
+    --border: #e5e5eb;
+    --border-strong: #d1d1db;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow: 0 4px 12px rgba(0,0,0,0.06);
+    --shadow-lg: 0 12px 28px rgba(0,0,0,0.08);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --transition: 160ms ease;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f0f14;
+      --bg-elevated: #18181f;
+      --fg: #f0f0f5;
+      --fg-muted: #8a8a9a;
+      --fg-subtle: #5a5a6a;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-light: #1e3a5f;
+      --success: #10b981;
+      --success-light: #064e3b;
+      --warning: #f59e0b;
+      --warning-light: #78350f;
+      --danger: #ef4444;
+      --danger-light: #7f1d1d;
+      --border: #2a2a3a;
+      --border-strong: #3a3a4a;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+      --shadow: 0 4px 12px rgba(0,0,0,0.4);
+      --shadow-lg: 0 12px 28px rgba(0,0,0,0.5);
+    }
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    min-height: 100vh;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: var(--bg-elevated);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-icon {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--accent), #7c3aed);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.25rem;
+  }
+
+  .brand-text h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .brand-text .tagline {
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+    margin-top: 2px;
+  }
+
+  .header-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--fg-subtle);
+    text-align: right;
+    line-height: 1.6;
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .header-meta { display: block; }
+  }
+
+  /* ─── LAYOUT ─── */
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 20px 80px;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  @media (max-width: 1024px) {
+    main { grid-template-columns: 1fr; padding: 24px 16px 60px; gap: 24px; }
+  }
+
+  /* ─── PANEL LABELS ─── */
+  .panel-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label::before {
+    content: '';
+    width: 20px;
+    height: 1px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  /* ─── INPUT CARD ─── */
+  .input-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: sticky;
+    top: 90px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  @media (max-width: 1024px) {
+    .input-card { position: static; }
+  }
+
+  .input-card h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 20px;
+    line-height: 1.3;
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .tab-btn {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 10px 16px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--fg-muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color var(--transition), border-color var(--transition);
+  }
+
+  .tab-btn.active {
+    color: var(--fg);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-btn:hover:not(.active) {
+    color: var(--fg);
+  }
+
+  .tab-panel {
+    display: none;
+  }
+
+  .tab-panel.active {
+    display: block;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  textarea,
+  input[type="url"] {
+    width: 100%;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.875rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    color: var(--fg);
+    outline: none;
+    transition: border-color var(--transition), box-shadow var(--transition);
+    line-height: 1.6;
+  }
+
+  textarea {
+    min-height: 180px;
+    resize: vertical;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    line-height: 1.7;
+  }
+
+  textarea:focus,
+  input[type="url"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+
+  input[type="url"] {
+    margin-top: 10px;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .field-note {
+    font-size: 0.7rem;
+    color: var(--fg-subtle);
+    margin-top: 8px;
+  }
+
+  .char-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--fg-subtle);
+    text-align: right;
+    margin-top: 6px;
+  }
+
+  .analyze-btn {
+    margin-top: 20px;
+    width: 100%;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 14px 20px;
+    background: var(--fg);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background var(--transition), transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .analyze-btn:hover:not(:disabled) {
+    background: var(--accent);
+  }
+
+  .analyze-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .analyze-btn:disabled {
+    background: var(--border-strong);
+    color: var(--fg-subtle);
+    cursor: not-allowed;
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ─── RESULTS ─── */
+  .results-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .empty-state {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--fg-muted);
+    background: var(--bg-elevated);
+  }
+
+  .empty-icon {
+    font-size: 3rem;
+    margin-bottom: 12px;
+    opacity: 0.4;
+  }
+
+  .empty-state p {
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    animation: slideUp 0.4s ease both;
+    box-shadow: var(--shadow-sm);
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card:nth-child(1) { animation-delay: 0.04s; }
+  .card:nth-child(2) { animation-delay: 0.08s; }
+  .card:nth-child(3) { animation-delay: 0.12s; }
+  .card:nth-child(4) { animation-delay: 0.16s; }
+  .card:nth-child(5) { animation-delay: 0.20s; }
+  .card:nth-child(6) { animation-delay: 0.24s; }
+
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title .icon {
+    font-size: 1rem;
+  }
+
+  /* ─── SCORE RING ─── */
+  .score-wrap {
+    text-align: center;
+    padding: 8px 0 16px;
+  }
+
+  .ring-container {
+    position: relative;
+    display: inline-block;
+  }
+
+  svg.ring {
+    transform: rotate(-90deg);
+    display: block;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 8;
+  }
+
+  .ring-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 276.46;
+    stroke-dashoffset: 276.46;
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.4s;
+  }
+
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-number {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .ring-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+    margin-top: 4px;
+  }
+
+  .score-label {
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--fg-muted);
+    font-weight: 500;
+  }
+
+  /* ─── BREAKDOWN BARS ─── */
+  .breakdown {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .brow-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    margin-bottom: 6px;
+  }
+
+  .brow-head .label {
+    font-weight: 500;
+    color: var(--fg);
+  }
+
+  .brow-head .pts {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--fg-muted);
+    font-size: 0.7rem;
+  }
+
+  .bar-track {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* ─── CHIPS / TAGS ─── */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 500;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+    background: var(--bg);
+    color: var(--fg);
+    transition: all var(--transition);
+  }
+
+  .chip:hover {
+    border-color: var(--border-strong);
+  }
+
+  .chip.primary {
+    background: var(--accent-light);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .chip.success {
+    background: var(--success-light);
+    color: var(--success);
+    border-color: var(--success);
+  }
+
+  .chip.warning {
+    background: var(--warning-light);
+    color: var(--warning);
+    border-color: var(--warning);
+  }
+
+  .chip.danger {
+    background: var(--danger-light);
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+
+  .chip.info {
+    background: var(--bg);
+    color: var(--fg-muted);
+    border-color: var(--border);
+  }
+
+  /* ─── TOPIC ROWS ─── */
+  .topic-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .trow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.8rem;
+  }
+
+  .trow-name {
+    width: 150px;
+    flex-shrink: 0;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .trow-track {
+    flex: 1;
+    height: 5px;
+    background: var(--border);
+    border-radius: 2.5px;
+    overflow: hidden;
+  }
+
+  .trow-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2.5px;
+    transition: width 0.8s ease;
+  }
+
+  .trow-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--fg-muted);
+    width: 42px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ─── EXPLANATION LIST ─── */
+  .exp-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .exp-list li {
+    font-size: 0.8125rem;
+    line-height: 1.65;
+    padding: 12px 14px;
+    border-left: 3px solid var(--border);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--bg);
+    transition: background var(--transition);
+  }
+
+  .exp-list li:hover {
+    background: var(--border);
+  }
+
+  .exp-list li.good {
+    border-left-color: var(--success);
+  }
+
+  .exp-list li.warn {
+    border-left-color: var(--warning);
+  }
+
+  .exp-list li.bad {
+    border-left-color: var(--danger);
+  }
+
+  .exp-list li.summary {
+    border-left-color: var(--fg);
+    background: var(--bg-elevated);
+    font-weight: 600;
+    margin-top: 4px;
+    padding: 14px 16px;
+  }
+
+  .exp-list li strong {
+    font-weight: 600;
+  }
+
+  .exp-list li code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75em;
+    background: var(--border);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+
+  /* ─── ARTICLE TITLE ─── */
+  .article-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--fg-muted);
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.4;
+  }
+
+  /* ─── METRICS GRID ─── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  @media (max-width: 480px) {
+    .metrics-grid { grid-template-columns: 1fr; }
+  }
+
+  .metric {
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: border-color var(--transition);
+  }
+
+  .metric:hover {
+    border-color: var(--border-strong);
+  }
+
+  .metric-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+    margin-bottom: 4px;
+  }
+
+  .metric-value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--fg);
+    line-height: 1.2;
+  }
+
+  .metric-sublabel {
+    font-size: 0.6875rem;
+    color: var(--fg-muted);
+    margin-top: 2px;
+  }
+
+  /* ─── READABILITY ─── */
+  .readability-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .readability-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .readability-label {
+    width: 140px;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--fg);
+  }
+
+  .readability-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .readability-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .readability-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--fg-muted);
+    width: 50px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ─── KEYWORDS ─── */
+  .keyword-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .keyword-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6875rem;
+    padding: 6px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all var(--transition);
+  }
+
+  .keyword-tag:hover {
+    border-color: var(--accent);
+    background: var(--accent-light);
+    color: var(--accent);
+  }
+
+  .keyword-relevance {
+    font-size: 0.6rem;
+    color: var(--fg-subtle);
+    background: var(--border);
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+
+  /* ─── SUMMARY ─── */
+  .summary-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    font-size: 0.875rem;
+    line-height: 1.7;
+    color: var(--fg);
+  }
+
+  .summary-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .summary-label::before {
+    content: '🤖';
+    font-size: 0.75rem;
+  }
+
+  .summary-note {
+    font-size: 0.7rem;
+    color: var(--fg-subtle);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ─── DIVIDER ─── */
+  .divider {
+    width: 36px;
+    height: 2px;
+    background: var(--border);
+    margin: 8px 0 18px;
+    border-radius: 1px;
+  }
+
+  /* ─── ERROR ─── */
+  .error-box {
+    background: var(--danger-light);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8125rem;
+    animation: slideUp 0.3s ease;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .error-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  /* ─── LOADING SKELETON ─── */
+  .skeleton {
+    background: linear-gradient(90deg, var(--border) 25%, var(--border-strong) 50%, var(--border) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: var(--radius-sm);
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .skeleton-card {
+    padding: 24px;
+  }
+
+  .skeleton-title {
+    height: 1.25rem;
+    width: 40%;
+    margin-bottom: 16px;
+  }
+
+  .skeleton-line {
+    height: 0.875rem;
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  .skeleton-line.short {
+    width: 60%;
+  }
+
+  /* ─── UTILITIES ─── */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">📰</div>
+    <div class="brand-text">
+      <h1>AI Article <span style="color: var(--accent);">Analyzer</span></h1>
+      <div class="tagline">NLP-Powered Content Analysis</div>
+    </div>
+  </div>
+  <div class="header-meta">
+    BART-MNLI · DistilBERT<br>
+    Zero-Shot Classification
+  </div>
+</header>
+
+<main>
+
+  <!-- ── INPUT ── -->
+  <div>
+    <div class="panel-label">Submit Article</div>
+    <div class="input-card">
+      <h2>What would you<br>like to analyze?</h2>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('text', this)" id="tab-btn-text">Paste Text</button>
+        <button class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('url', this)" id="tab-btn-url">From URL</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-text" role="tabpanel">
+        <textarea id="article-text" placeholder="Paste your article text here…" aria-label="Article text"></textarea>
+        <div class="char-count"><span id="char-count">0</span> / 50,000 characters</div>
+        <p class="field-note">Up to 50,000 characters. Longer texts will be truncated for analysis.</p>
+      </div>
+
+      <div class="tab-panel" id="tab-url" role="tabpanel">
+        <p class="field-note" style="margin-top:0">Enter a publicly accessible article URL.</p>
+        <input type="url" id="article-url" placeholder="https://example.com/article" aria-label="Article URL" />
+        <p class="field-note">Supports most news and blog sites. Private/local URLs are blocked for security.</p>
+      </div>
+
+      <button class="analyze-btn" id="analyze-btn" onclick="analyze()" aria-busy="false">
+        <span class="btn-text">Analyze Article</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── RESULTS ── -->
+  <div class="results-col" id="results-col">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">📊</div>
+      <p>Submit an article above to receive<br>a comprehensive AI-generated analysis.</p>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // ─── STATE ───
+  let activeTab = 'text';
+  let isAnalyzing = false;
+
+  // ─── TAB SWITCHING ───
+  function switchTab(tab, btn) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    document.getElementById('tab-' + tab).classList.add('active');
+    
+    // Focus the input
+    const input = tab === 'text' ? document.getElementById('article-text') : document.getElementById('article-url');
+    setTimeout(() => input.focus(), 0);
+  }
+
+  // ─── CHAR COUNT ───
+  const textArea = document.getElementById('article-text');
+  const charCount = document.getElementById('char-count');
+  textArea.addEventListener('input', () => {
+    const len = textArea.value.length;
+    charCount.textContent = len.toLocaleString();
+    charCount.style.color = len > 45000 ? 'var(--danger)' : len > 30000 ? 'var(--warning)' : 'var(--fg-subtle)';
+  });
+
+  // ─── MAIN ANALYSIS FUNCTION ───
+  async function analyze() {
+    if (isAnalyzing) return;
+    
+    const btn = document.getElementById('analyze-btn');
+    const btnText = btn.querySelector('.btn-text');
+    const col = document.getElementById('results-col');
+    const emptyState = document.getElementById('empty-state');
+
+    let endpoint, body;
+    if (activeTab === 'text') {
+      const text = textArea.value.trim();
+      if (!text) { showError('Please paste some article text first.'); return; }
+      if (text.length < 50) { showError('Article text is too short (minimum 50 characters).'); return; }
+      endpoint = '/analyze_text';
+      body = { text };
+    } else {
+      const url = document.getElementById('article-url').value.trim();
+      if (!url) { showError('Please enter an article URL.'); return; }
+      if (!url.match(/^https?:\/\//i)) { showError('URL must start with http:// or https://'); return; }
+      endpoint = '/analyze_url';
+      body = { url };
+    }
+
+    // Loading state
+    isAnalyzing = true;
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btnText.innerHTML = '<span class="spinner" aria-hidden="true"></span>Analyzing…';
+    emptyState.style.display = 'none';
+    col.innerHTML = renderSkeleton();
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+      
+      if (!res.ok || !data.success) {
+        const msg = data.error || `Request failed with status ${res.status}`;
+        throw new Error(msg);
+      }
+
+      renderResults(data.data);
+    } catch (e) {
+      showError(e.message || 'Network error. Please check your connection and try again.');
+    } finally {
+      isAnalyzing = false;
+      btn.disabled = false;
+      btn.setAttribute('aria-busy', 'false');
+      btnText.textContent = 'Analyze Article';
+    }
+  }
+
+  function showError(msg) {
+    const col = document.getElementById('results-col');
+    col.innerHTML = `
+      <div class="error-box" role="alert">
+        <span class="error-icon" aria-hidden="true">⚠️</span>
+        <span>${escapeHtml(msg)}</span>
+      </div>
+    `;
+    document.getElementById('empty-state').style.display = 'none';
+  }
+
+  // ─── SKELETON LOADING ───
+  function renderSkeleton() {
+    return `
+      <div class="card skeleton-card">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+        <div class="skeleton skeleton-line short"></div>
+        <div class="skeleton skeleton-line"></div>
+      </div>
+      <div class="card skeleton-card">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+      <div class="card skeleton-card">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+      <div class="card skeleton-card">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+      <div class="card skeleton-card">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+      <div class="card skeleton-card">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+    `;
+  }
+
+  // ─── RENDER RESULTS ───
+  function renderResults(d) {
+    const col = document.getElementById('results-col');
+    col.innerHTML = '';
+
+    const score = d.quality_score || d.overall_rating || 0;
+    const ringColor = getScoreColor(score);
+    const offset = 276.46 * (1 - score / 100);
+
+    // ── 1. QUALITY SCORE CARD ──
+    const c1 = createCard(0);
+    if (d.title) {
+      c1.innerHTML += `<div class="article-title">"${escapeHtml(d.title)}"</div>`;
+    }
+    c1.innerHTML += `<div class="section-title"><span class="icon">📊</span>Overall Quality Score</div>`;
+    c1.innerHTML += `
+      <div class="score-wrap">
+        <div class="ring-container">
+          <svg class="ring" width="112" height="112" viewBox="0 0 112 112" aria-hidden="true">
+            <circle class="ring-bg" cx="56" cy="56" r="44"/>
+            <circle class="ring-fill" id="rfill" cx="56" cy="56" r="44"
+              stroke="${ringColor}"
+              stroke-dasharray="276.46"
+              stroke-dashoffset="276.46"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-number" style="color: ${ringColor}">${score}</div>
+            <div class="ring-sub">/ 100</div>
+          </div>
+        </div>
+      </div>
+      <div class="score-label">${getScoreLabel(score)}</div>
+    `;
+
+    const bd = d.quality_breakdown || d.score_breakdown || {};
+    c1.innerHTML += `
+      <div class="breakdown">
+        ${renderBreakdownBar('Content Completeness', bd.content_completeness || 0, 20, ringColor)}
+        ${renderBreakdownBar('Structural Organization', bd.structural_organization || 0, 20, ringColor)}
+        ${renderBreakdownBar('Readability', bd.readability || 0, 20, ringColor)}
+        ${renderBreakdownBar('Topic Consistency', bd.topic_consistency || 0, 20, ringColor)}
+        ${renderBreakdownBar('Content Clarity', bd.content_clarity || 0, 20, ringColor)}
+      </div>
+    `;
+    col.appendChild(c1);
+
+    // ── 2. TOPIC CLASSIFICATION ──
+    const c2 = createCard(1);
+    c2.innerHTML += `<div class="section-title"><span class="icon">🎯</span>Topic Classification</div>`;
+    c2.innerHTML += `
+      <div class="chips">
+        <span class="chip primary">${escapeHtml(d.topic)}</span>
+        <span class="chip info">Confidence ${pct(d.topic_confidence)}</span>
+        <span class="chip info">${d.top_3_topics?.length || 0} topics detected</span>
+      </div>
+      <div class="divider"></div>
+      <div class="section-title" style="font-size:0.8rem">Top Topics Detected</div>
+      <div class="topic-rows">
+        ${(d.top_3_topics || []).map(t => `
+          <div class="trow">
+            <span class="trow-name">${escapeHtml(t.topic)}</span>
+            <div class="trow-track"><div class="trow-fill" style="width:${(t.confidence*100).toFixed(0)}%"></div></div>
+            <span class="trow-pct">${pct(t.confidence)}</span>
+          </div>`).join('')}
+      </div>
+    `;
+    col.appendChild(c2);
+
+    // ── 3. SENTIMENT ANALYSIS ──
+    const c3 = createCard(2);
+    const sent = d.sentiment;
+    const sentClass = sent === 'POSITIVE' ? 'success' : sent === 'NEGATIVE' ? 'danger' : 'warning';
+    const sentIcon = sent === 'POSITIVE' ? '😊' : sent === 'NEGATIVE' ? '😟' : '😐';
+    c3.innerHTML += `<div class="section-title"><span class="icon">💭</span>Sentiment Analysis</div>`;
+    c3.innerHTML += `
+      <div class="chips" style="margin-bottom: 20px;">
+        <span class="chip ${sentClass}">${sentIcon} ${sent} ${pct(d.sentiment_confidence)}</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Positive</div>
+          <div class="metric-value">${pct(d.sentiment_scores?.POSITIVE || (sent === 'POSITIVE' ? d.sentiment_confidence : 1 - d.sentiment_confidence))}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Negative</div>
+          <div class="metric-value">${pct(d.sentiment_scores?.NEGATIVE || (sent === 'NEGATIVE' ? d.sentiment_confidence : 1 - d.sentiment_confidence))}</div>
+        </div>
+      </div>
+      <p style="margin-top: 14px; font-size: 0.75rem; color: var(--fg-muted);">
+        <em>Note:</em> Sentiment reflects emotional tone, not article quality. Negative sentiment does not reduce the quality score.
+      </p>
+    `;
+    col.appendChild(c3);
+
+    // ── 4. READABILITY ──
+    if (d.readability) {
+      const c4 = createCard(3);
+      const rd = d.readability;
+      c4.innerHTML += `<div class="section-title"><span class="icon">📖</span>Readability Analysis</div>`;
+      c4.innerHTML += `
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="metric-label">Flesch Reading Ease</div>
+            <div class="metric-value">${rd.flesch_reading_ease.toFixed(1)}</div>
+            <div class="metric-sublabel">${escapeHtml(rd.flesch_reading_ease_label)}</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Flesch-Kincaid Grade</div>
+            <div class="metric-value">${rd.flesch_kincaid_grade.toFixed(1)}</div>
+            <div class="metric-sublabel">US Grade Level</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Avg Sentence Length</div>
+            <div class="metric-value">${rd.avg_sentence_length.toFixed(1)}</div>
+            <div class="metric-sublabel">Words per sentence</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Avg Word Length</div>
+            <div class="metric-value">${rd.avg_word_length.toFixed(1)}</div>
+            <div class="metric-sublabel">Characters per word</div>
+          </div>
+        </div>
+        <div class="readability-bars" style="margin-top: 16px;">
+          ${renderReadabilityBar('Reading Ease', rd.flesch_reading_ease, 100, getReadabilityColor(rd.flesch_reading_ease))}
+          ${renderReadabilityBar('Grade Level', Math.min(100, rd.flesch_kincaid_grade * 10), 100, getGradeColor(rd.flesch_kincaid_grade))}
+        </div>
+      `;
+      col.appendChild(c4);
+    }
+
+    // ── 5. KEYWORDS ──
+    if (d.keywords && d.keywords.length) {
+      const c5 = createCard(4);
+      c5.innerHTML += `<div class="section-title"><span class="icon">🔑</span>Key Terms</div>`;
+      c5.innerHTML += `
+        <div class="keyword-cloud">
+          ${d.keywords.map(k => `
+            <span class="keyword-tag">
+              ${escapeHtml(k.keyword)}
+              <span class="keyword-relevance">${(k.relevance * 100).toFixed(0)}%</span>
+            </span>
+          `).join('')}
+        </div>
+        <p style="margin-top: 12px; font-size: 0.7rem; color: var(--fg-subtle);">
+          Extracted using frequency analysis of nouns and adjectives. Stop words removed.
+        </p>
+      `;
+      col.appendChild(c5);
+    }
+
+    // ── 6. SUMMARY ──
+    if (d.summary) {
+      const c6 = createCard(5);
+      c6.innerHTML += `<div class="section-title"><span class="icon">📝</span>AI-Generated Summary</div>`;
+      c6.innerHTML += `
+        <div class="summary-label">Extractive Summary</div>
+        <div class="summary-box">${escapeHtml(d.summary.text)}</div>
+        <div class="summary-note">
+          ${d.summary.sentence_count} sentences • ${d.summary.method} • ${escapeHtml(d.summary.note || '')}
+        </div>
+      `;
+      col.appendChild(c6);
+    }
+
+    // ── 7. EXPLANATION ──
+    if (d.quality_explanation || d.explanation) {
+      const c7 = createCard(6);
+      c7.innerHTML += `<div class="section-title"><span class="icon">💡</span>Quality Score Breakdown</div>`;
+      const items = (d.quality_explanation || d.explanation || []).map(line => {
+        let cls = 'good';
+        const l = line.toLowerCase();
+        if (l.startsWith('⚠️') || l.includes('weak') || l.includes('only') || l.includes('low') || l.includes('unclear') || l.includes('poor') || l.includes('deficient')) cls = 'bad';
+        else if (l.startsWith('🔶') || l.includes('moderate') || l.includes('somewhat') || l.includes('average') || l.includes('below')) cls = 'warn';
+        else if (l.startsWith('🔴') || l.includes('negative') || l.includes('penalty')) cls = 'bad';
+        else if (l.startsWith('\n') || l.includes('overall:') || l.includes('**overall')) cls = 'summary';
+        const html = line.trim().replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        return `<li class="${cls}">${html}</li>`;
+      }).join('');
+      c7.innerHTML += `<ul class="exp-list">${items}</ul>`;
+      col.appendChild(c7);
+    }
+
+    // Animate ring and bars
+    setTimeout(() => {
+      const rfill = document.getElementById('rfill');
+      if (rfill) rfill.style.strokeDashoffset = offset;
+      col.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.w);
+      col.querySelectorAll('.trow-fill').forEach(b => b.style.width = b.style.width); // Already set
+      col.querySelectorAll('.readability-fill').forEach(b => b.style.width = b.dataset.w);
+    }, 60);
+  }
+
+  // ─── HELPER FUNCTIONS ───
+  function createCard(delay) {
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.style.animationDelay = (delay * 0.08) + 's';
+    return d;
+  }
+
+  function pct(v) {
+    return (v * 100).toFixed(0) + '%';
+  }
+
+  function getScoreColor(score) {
+    if (score >= 80) return 'var(--success)';
+    if (score >= 60) return 'var(--warning)';
+    if (score >= 40) return 'var(--accent)';
+    return 'var(--danger)';
+  }
+
+  function getScoreLabel(score) {
+    if (score >= 85) return 'Excellent — Well-written, focused, and clear';
+    if (score >= 70) return 'Good — Solid article with minor areas for improvement';
+    if (score >= 55) return 'Average — Decent content but notable weaknesses';
+    if (score >= 40) return 'Below Average — Significant issues with focus or structure';
+    return 'Poor — Major deficiencies across multiple dimensions';
+  }
+
+  function getReadabilityColor(fre) {
+    if (fre >= 70) return 'var(--success)';
+    if (fre >= 50) return 'var(--warning)';
+    if (fre >= 30) return 'var(--accent)';
+    return 'var(--danger)';
+  }
+
+  function getGradeColor(grade) {
+    if (grade <= 8) return 'var(--success)';
+    if (grade <= 12) return 'var(--warning)';
+    if (grade <= 16) return 'var(--accent)';
+    return 'var(--danger)';
+  }
+
+  function renderBreakdownBar(label, value, max, color) {
+    const w = Math.min(100, (value / max) * 100).toFixed(1);
+    return `
+      <div>
+        <div class="brow-head">
+          <span class="label">${escapeHtml(label)}</span>
+          <span class="pts">${value.toFixed(1)} / ${max}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" data-w="${w}%" style="background:${color};width:0"></div>
+        </div>
+      </div>`;
+  }
+
+  function renderReadabilityBar(label, value, max, color) {
+    const w = Math.min(100, (value / max) * 100).toFixed(1);
+    return `
+      <div class="readability-row">
+        <span class="readability-label">${escapeHtml(label)}</span>
+        <div class="readability-track">
+          <div class="readability-fill" data-w="${w}%" style="background:${color};width:0"></div>
+        </div>
+        <span class="readability-value">${value.toFixed(value < 10 ? 1 : 0)}</span>
+      </div>`;
+  }
+
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  // ─── KEYBOARD SHORTCUT ───
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      analyze();
+    }
+    // Tab switching with numbers
+    if (e.key === '1' && !isAnalyzing && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') {
+      switchTab('text', document.getElementById('tab-btn-text'));
+    }
+    if (e.key === '2' && !isAnalyzing && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') {
+      switchTab('url', document.getElementById('tab-btn-url'));
+    }
+  });
+
+  // Focus text area on load
+  setTimeout(() => textArea.focus(), 100);
+</script>
+</body>
+</html>
